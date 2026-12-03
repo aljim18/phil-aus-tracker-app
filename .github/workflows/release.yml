@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           # Only files the website admin uploaded (its Blob store, app-release/ folder; update if the store changes).
-          [[ "$URL" =~ ^https://[a-z0-9]+\.public\.blob\.vercel-storage\.com/app-release/[A-Za-z0-9._-]+\.apk$ ]] || { echo "::error::Not an app upload address"; exit 1; }
+          [[ "$URL" =~ ^https://hfhi94kyaefmk5w2\.public\.blob\.vercel-storage\.com/app-release/[A-Za-z0-9._-]+\.apk$ ]] || { echo "::error::Not an app upload address"; exit 1; }
           curl -fsSL --max-filesize 314572800 -o Phil-Aus-Tracker.apk "$URL"
           [ "$(head -c 2 Phil-Aus-Tracker.apk)" = "PK" ] || { echo "::error::The file is not an APK"; exit 1; }
           last=$(gh release list -R "$REPO" --limit 100 --json tagName --jq '[.[].tagName | select(test("^v[0-9]+$")) | ltrimstr("v") | tonumber] | max // 0')
