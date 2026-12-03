@@ -1,0 +1,42 @@
+# Publishes a new Phil-Aus Tracker version. Started by the website admin (Links & details → Header buttons →
+# Mobile app download → Upload new version), which first uploads the APK to the website's Vercel Blob store.
+# The website's download button always links to releases/latest/download/Phil-Aus-Tracker.apk.
+name: Publish app version
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: APK uploaded by the website admin (Vercel Blob address)
+        required: true
+      by:
+        description: Who uploaded it (shown in the release notes)
+        required: false
+permissions:
+  contents: write
+concurrency:
+  group: publish-app-version
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download, check and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          URL: ${{ inputs.url }}
+          BY: ${{ inputs.by }}
+        run: |
+          set -euo pipefail
+          # Only files the website admin uploaded (its Blob store, app-release/ folder).
+          [[ "$URL" =~ ^https://[a-z0-9]+\.public\.blob\.vercel-storage\.com/app-release/[A-Za-z0-9._-]+\.apk$ ]] || { echo "::error::Not an app upload address"; exit 1; }
+          curl -fsSL --max-filesize 314572800 -o Phil-Aus-Tracker.apk "$URL"
+          [ "$(head -c 2 Phil-Aus-Tracker.apk)" = "PK" ] || { echo "::error::The file is not an APK"; exit 1; }
+          last=$(gh release list -R "$REPO" --limit 100 --json tagName --jq '[.[].tagName | select(test("^v[0-9]+$")) | ltrimstr("v") | tonumber] | max // 0')
+          tag="v$((last + 1))"
+          sha=$(sha256sum Phil-Aus-Tracker.apk | cut -d' ' -f1)
+          by=$(printf '%s' "${BY:-the website admin}" | tr -cd '[:alnum:] ._@-' | cut -c1-60)
+          gh release create "$tag" Phil-Aus-Tracker.apk -R "$REPO" --latest --title "Phil-Aus Tracker $tag" \
+            --notes "Uploaded by ${by} from the website admin. SHA-256: ${sha}"
+          echo "Published $tag ($(stat -c%s Phil-Aus-Tracker.apk) bytes)" >> "$GITHUB_STEP_SUMMARY"
